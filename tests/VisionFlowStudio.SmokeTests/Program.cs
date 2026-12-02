@@ -1574,7 +1574,8 @@ namespace VisionFlowStudio.SmokeTests
             var hostSignatures = engine.GetSignatureHelp(classConfig, signaturePosition);
             if (hostSignatures.Signatures.Count == 0 || !hostSignatures.Signatures.Any(x => x.Contains("SetOutput"))) throw new InvalidOperationException("Host API signature help returned no overloads.");
 
-            var halconAssembly = @"D:\Program Files\MVTec\HALCON-18.11-Progress\bin\dotnet35\halcondotnet.dll";
+            var halconAssembly = Path.Combine(HalconAdapter.ManagedDirectory, "halcondotnet.dll");
+            if (!File.Exists(halconAssembly)) throw new FileNotFoundException("HALCON SDK not found", halconAssembly);
             var halconCode = "using System;\nusing VisionFlowStudio.Scripting;\npublic sealed class HalconScript : VisionFlowAdvancedScriptBase { public override void Run() { HTuple length; HOperatorSet.TupleLength(new HTuple(new int[] { 1, 2 }), out length); SetOutput(\"HalconType\", typeof(HTuple).FullName); SetOutput(\"HalconLength\", length.I); } }";
             var halconConfig = new ScriptNodeConfig { Code = halconCode, References = new[] { halconAssembly }, Imports = new[] { "HalconDotNet" }, DeclaredOutputs = new[] { "HalconType", "HalconLength" } };
             if (!CSharpScriptEngine.ApplyImportsToClassCode(halconCode, halconConfig.Imports).Contains("using HalconDotNet;")) throw new InvalidOperationException("Class using injection failed.");

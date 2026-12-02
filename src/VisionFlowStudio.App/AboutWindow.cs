@@ -72,8 +72,8 @@ namespace VisionFlowStudio.App
 
             var version = typeof(AboutWindow).Assembly.GetName().Version ?? new Version(1, 0, 0, 0);
             var details = LocalizationService.IsEnglish
-                ? string.Format("Software version: {0}\nRuntime: .NET Framework 4.8 · {1}\nVision platforms: VisionMaster 4.4 / VisionPro 7.3 / HALCON 18.11\nIndustrial cameras: Basler / Hikrobot / Dahua", version, Environment.Is64BitProcess ? "x64" : "x86")
-                : string.Format("软件版本：{0}\n运行平台：.NET Framework 4.8 · {1}\n视觉平台：VisionMaster 4.4 / VisionPro 7.3 / HALCON 18.11\n工业相机：Basler / Hikrobot / Dahua", version, Environment.Is64BitProcess ? "x64" : "x86");
+                ? string.Format("Software version: {0}\nRuntime: .NET Framework 4.8 · {1}\nVision platforms: VisionMaster 4.4 / VisionPro 7.3 / HALCON\nIndustrial cameras: Basler / Hikrobot / Dahua", version, Environment.Is64BitProcess ? "x64" : "x86")
+                : string.Format("软件版本：{0}\n运行平台：.NET Framework 4.8 · {1}\n视觉平台：VisionMaster 4.4 / VisionPro 7.3 / HALCON\n工业相机：Basler / Hikrobot / Dahua", version, Environment.Is64BitProcess ? "x64" : "x86");
             information.Children.Add(new TextBlock
             {
                 Text = details,

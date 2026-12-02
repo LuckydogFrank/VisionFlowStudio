@@ -23,6 +23,7 @@ namespace VisionFlowStudio.Halcon
         public static string NativeDirectory { get { return Path.Combine(RootDirectory, "bin", "x64-win64"); } }
         private readonly object _syncRoot = new object();
         private HDevEngine _engine;
+        private string _engineInitializationError;
         private string _loadedProcedurePath = string.Empty;
         private DateTime _loadedWriteTimeUtc;
         private long _loadedFileLength = -1;
@@ -34,7 +35,10 @@ namespace VisionFlowStudio.Halcon
             PrependPath(NativeDirectory);
             Environment.SetEnvironmentVariable("HALCONROOT", RootDirectory);
             Environment.SetEnvironmentVariable("HALCONARCH", "x64-win64");
-            _engine = new HDevEngine();
+            // A missing or version-mismatched license must not take the whole application down:
+            // keep the adapter alive, report the reason and let HALCON dependent nodes fail loudly.
+            try { _engine = new HDevEngine(); }
+            catch (Exception exception) { _engine = null; _engineInitializationError = exception.Message; }
         }
 
         private static string ResolveRootDirectory()
@@ -79,13 +83,18 @@ namespace VisionFlowStudio.Halcon
         public VisionPlatformStatus GetStatus()
         {
             var installed = File.Exists(Path.Combine(ManagedDirectory, "halcondotnet.dll")) && File.Exists(Path.Combine(NativeDirectory, "halcon.dll"));
-            var message = installed ? "HALCON 18.11 SDK 已安装" : "未检测到 HALCON 18.11 SDK";
-            if (installed)
+            var loaded = installed && _engine != null;
+            var message = installed ? "HALCON SDK 已安装" : "未检测到 HALCON SDK";
+            if (installed && _engine == null)
+            {
+                message = "HALCON 已安装，但引擎初始化失败（授权或版本不匹配）：" + (_engineInitializationError ?? "未知原因");
+            }
+            else if (loaded)
             {
                 try { HTuple version; HOperatorSet.GetSystem("version", out version); message = "HALCON " + version.S + " Runtime 可用"; }
                 catch (Exception ex) { message = "HALCON 已安装，授权检测失败：" + ex.Message; }
             }
-            return new VisionPlatformStatus { Name = "HALCON 18.11", Installed = installed, Loaded = installed, Message = message };
+            return new VisionPlatformStatus { Name = "HALCON", Installed = installed, Loaded = loaded, Message = message };
         }
 
         public IReadOnlyList<VisionOutputDefinition> GetOutputs(HalconRunConfig config)
@@ -107,6 +116,7 @@ namespace VisionFlowStudio.Halcon
             if (options.Port < 1024 || options.Port > 65535) throw new ArgumentOutOfRangeException("options.Port", "调试端口必须在 1024 到 65535 之间");
             if (string.IsNullOrWhiteSpace(options.Password)) throw new ArgumentException("远程调试密码不能为空", "options");
             ThrowIfDisposed();
+            if (_engine == null) throw new InvalidOperationException("HALCON 引擎不可用：" + (_engineInitializationError ?? "未知原因"));
             return new HalconDebugSession(this, options.Port, options.Password);
         }
 
@@ -124,6 +134,16 @@ namespace VisionFlowStudio.Halcon
                 try
                 {
                     ThrowIfDisposed();
+                    if (_engine == null)
+                    {
+                        timer.Stop();
+                        return new NodeRunResult
+                        {
+                            Status = NodeRunStatus.Error,
+                            Message = "HALCON 引擎不可用：" + (_engineInitializationError ?? "未知原因"),
+                            CostMs = timer.Elapsed.TotalMilliseconds
+                        };
+                    }
                     var procedureFile = Path.GetFullPath(config.ProcedurePath ?? string.Empty);
                     if (!File.Exists(procedureFile)) throw new FileNotFoundException("找不到 HALCON Procedure", procedureFile);
                     if (debugSession != null && debugSession.StopRequested)
@@ -227,7 +247,7 @@ namespace VisionFlowStudio.Halcon
                     if (debugSession != null)
                     {
                         debugSession.DetachCall(call);
-                        if (debugServerStarted)
+                        if (debugServerStarted && _engine != null)
                         {
                             try { _engine.StopDebugServer(); }
                             catch { }
@@ -522,11 +542,23 @@ namespace VisionFlowStudio.Halcon
         {
             if (_engine != null)
             {
-                // HALCON 18.11 keeps loaded procedures in a process-level cache.
-                // Disposing only the managed HDevEngine wrapper is not enough.
-                _engine.UnloadAllProcedures(); _engine.Dispose();
+                // Keeps loaded procedures in a process-level cache; disposing only the managed
+                // wrapper is not enough, so unload first. A lost license may still throw here.
+                try { _engine.UnloadAllProcedures(); } catch { }
+                try { _engine.Dispose(); } catch { }
+                _engine = null;
             }
-            _engine = new HDevEngine();
+            try
+            {
+                _engine = new HDevEngine();
+                _engineInitializationError = null;
+            }
+            catch (Exception exception)
+            {
+                _engine = null;
+                _engineInitializationError = exception.Message;
+                throw new InvalidOperationException("HALCON 引擎初始化失败：" + exception.Message, exception);
+            }
         }
 
         private sealed class HalconDebugSession : IHalconDebugSession
@@ -570,7 +602,7 @@ namespace VisionFlowStudio.Halcon
                 _stopRequested = true;
                 if (_isServerRunning)
                 {
-                    try { _owner._engine.StopDebugServer(); }
+                    try { if (_owner._engine != null) _owner._engine.StopDebugServer(); }
                     catch { }
                     _isServerRunning = false;
                 }
@@ -609,6 +641,17 @@ namespace VisionFlowStudio.Halcon
             }
         }
 
-        public void Dispose() { if (_disposed) return; _disposed = true; if (_engine != null) { _engine.UnloadAllProcedures(); _engine.Dispose(); } _engine = null; AppDomain.CurrentDomain.AssemblyResolve -= ResolveAssembly; }
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            if (_engine != null)
+            {
+                try { _engine.UnloadAllProcedures(); } catch { }
+                try { _engine.Dispose(); } catch { }
+            }
+            _engine = null;
+            AppDomain.CurrentDomain.AssemblyResolve -= ResolveAssembly;
+        }
     }
 }

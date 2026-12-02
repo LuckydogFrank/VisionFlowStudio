@@ -42,7 +42,7 @@ namespace VisionFlowStudio.App
             var settings = ApplicationSettingsStore.Load();
             LocalizationService.Initialize(settings.Language);
             var licenseResult = LicenseStore.ValidateInstalled();
-            if (!licenseResult.IsValid)
+            if (IsActivationRequired(licenseResult))
             {
                 var activation = new ActivationWindow(licenseResult);
                 if (activation.ShowDialog() != true)
@@ -141,13 +141,26 @@ namespace VisionFlowStudio.App
             if (window != null) window.Icon = LoadApplicationIcon();
         }
 
+        private static bool IsActivationRequired(LicenseValidationResult result)
+        {
+            if (result.IsValid) return false;
+#if DEBUG
+            if (DeveloperLicenseBypass.IsEnabled)
+            {
+                DeveloperLicenseBypass.LogOnce();
+                return false;
+            }
+#endif
+            return true;
+        }
+
         private void StartLicenseValidationTimer(Window owner)
         {
             _licenseValidationTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(10) };
             _licenseValidationTimer.Tick += delegate
             {
                 var result = LicenseStore.ValidateInstalled();
-                if (result.IsValid) return;
+                if (!IsActivationRequired(result)) return;
                 _licenseValidationTimer.Stop();
                 MessageBox.Show(owner,
                     LocalizationService.IsEnglish ? result.Message : "软件授权已失效，请重新激活。",

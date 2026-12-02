@@ -13,7 +13,9 @@ namespace VisionFlowStudio.Licensing
 
         // Only the public key is shipped with the application. The private key belongs to the
         // offline license issuer and must never be copied to a customer computer.
-        public const string PublicKeyXml = "<RSAKeyValue><Modulus>4Sa5QEnJt/MTfnKsNHJuxGL5B+KG8fSjk68/1wl6NbtPqB/0k8xpEkhY1wSQhF4oHGsAzP8vVM8TRh3jn7oBoLGMnz8qsJbI94GJ1AKTtbtZTZu7ZQcJdk6YlG4jp9rOdda6nDR9RNt5OPm8g9rms5rtGwBAesHUxFBY9skxM9CctmOHuWRYykaeljyM6u3ug1XC0Z2qIiRY1tYr5zfrAWDLxnt5cbzZ8JIc0kNXBLVSlJ2tbImnfA6yXo33KBYCpUIvHbm+pA6D2mc/MpI9/a3l+5TV3pWFf5CzbrY+OQlwMQrhLJqpLqEOql211BEkcNeIXciUZQ9b9OC28HW71yxIRH2wpO9E+LPqKIo/sHdHS14+1JufPS1J0yN/Fb7bz2t5RmtHf2NRFth5Zh/RY3Cax5SExCzvKqarP5UKj6pJPp3EBeHbkJ4cvYSF1paIhTFtGDTEPsvgin1Zj2JZYlmJ5wyzdAG+n9mzKoUu9Mc/vv9/wzXYOAakXOadhiPJ</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>";
+        // 本公钥是与 license-admin\VisionFlowStudio.private.xml 配对的签发公钥（RSA 3072）。
+        // 私钥一旦泄露或丢失，只能用 --generate-key-pair 重新生成密钥对并重新编译发布，届时旧许可全部失效。
+        public const string PublicKeyXml = "<RSAKeyValue><Modulus>7Eervf2uymaEZkRFIY3nAYqgEi1ytgLZJtVbD9Yn8cQK9lY8b4UTWI2EMx5HGJMPI4m9qUg+LULpaovzKKNwInT7VOI0wwLJhhE8X2yW/OipiIfis/5XK8TbnPBt6U92yf0V6u8qOAARtRjQA0Vpg35i2C2gnFadhVLiW9ZEkpT7U6+nE1zpoTLbsdCLGh844MvVbJihEWxRUhQhO93Woke512vwjuZdFeu3GhgMkA+i0YvfbPCTQitxLl+c690T8y3yNCfs/d10G+X2MJ6/K0xWzt1BnjT1XahmG1l6zcn8Ub4HFXpDOHdhtM8+55H+3VlLG/3Y90eir47xB+gW5hiRtlZTMCS0esIR0+aA7PIn6FRF9e+dg/H/dekUYt77WUEC+jzk+M5uINFosRlip+lbquPZY0y2CGkipzRCIjdt954fXVyYXGumx416jrYZU9aKD2EMZp7JjsgTbFsWRs3+9iX8bgt+hzkrmqSzxqvR2isNWHEYNFy+sXtL8B0d</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>";
     }
 
     public static class LicenseCodec
